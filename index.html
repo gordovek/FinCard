@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FinCard · Control de Tarjetas y Mensualidades</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#1e1b4b',
+            }
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.06)',
+            'card': '0 10px 25px -5px rgba(15, 23, 42, 0.08)',
+            'nav': '0 -4px 20px -2px rgba(15, 23, 42, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Números tabulares para alineación perfecta de columnas financieras */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scroll horizontal suave y limpio */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Sombra sutil en la columna sticky cuando se hace scroll */
+    .sticky-col-shadow {
+      box-shadow: 4px 0 12px -4px rgba(15, 23, 42, 0.08);
+    }
+    .dark .sticky-col-shadow {
+      box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Animaciones de Bottom Sheet */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-sheet {
+      animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Safe area para dispositivos móviles modernos */
+    .pb-safe {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-indigo-500 selection:text-white transition-colors duration-200">
+
+  <!-- Contenedor principal centrado estilo App Móvil (hasta max-w-2xl en desktop para mantener ergonomía) -->
+  <div class="min-h-screen max-w-2xl mx-auto bg-slate-50 dark:bg-slate-950 flex flex-col pb-28 relative">
+
+    <!-- Top Header Compacto -->
+    <header class="sticky top-0 z-30 bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80 px-4 py-3.5">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-slate-900 to-indigo-600 dark:from-indigo-500 dark:to-purple-600 flex items-center justify-center text-white shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <rect x="2" y="5" width="20" height="14" rx="3" />
+              <line x1="2" y1="10" x2="22" y2="10" />
+              <line x1="6" y1="15" x2="10" y2="15" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight leading-tight">FinCard</h1>
+            <p id="currentDateLabel" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Control de Tarjetas · MXN</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <!-- Botón Exportar CSV -->
+          <button onclick="exportToCSV()" title="Exportar a CSV" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+          </button>
+
+          <!-- Toggle Modo Oscuro / Claro -->
+          <button onclick="toggleDarkMode()" title="Cambiar tema" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="5" />
+              <path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+            </svg>
+            <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          </button>
+
+          <!-- Botón Opciones / Limpiar Demo -->
+          <button onclick="openSettingsModal()" title="Opciones y respaldo" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="1.5" />
+              <circle cx="19" cy="12" r="1.5" />
+              <circle cx="5" cy="12" r="1.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="px-4 pt-4 space-y-5 flex-1">
+
+      <!-- Banner de Demo (solo visible si hay datos de ejemplo cargados) -->
+      <div id="demoBanner" class="hidden bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse shrink-0"></span>
+          <p class="text-xs text-indigo-950 dark:text-indigo-200 font-medium">
+            Estás viendo datos de ejemplo.
+          </p>
+        </div>
+        <button onclick="confirmClearDemo()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition shrink-0">
+          Limpiar ejemplo
+        </button>
+      </div>
+
+      <!-- KPIs Principales (Estilo Neobank / Apple Wallet) -->
+      <section aria-label="Resumen financiero" class="space-y-3">
+        <!-- Tarjeta Principal Hero: Pago Mensualidad Total & Balance Total -->
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white p-5 shadow-card relative overflow-hidden">
+          <!-- Círculos decorativos sutiles -->
+          <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-indigo-500/20 blur-2xl pointer-events-none"></div>
+          <div class="absolute -left-10 -bottom-10 w-32 h-32 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none"></div>
+
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-200/90 bg-white/10 px-2.5 py-1 rounded-full">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Pago Mensualidad Total
+              </span>
+              <div id="kpiMonthlyTotal" class="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums mt-2">
+                $0.00
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5">Suma a pagar este mes (MSI + contado)</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-3.5 border-t border-white/10">
+            <div>
+              <p class="text-[11px] font-medium text-slate-300">Balance Total de Gastos</p>
+              <p id="kpiBalanceTotal" class="text-base sm:text-lg font-bold tabular-nums text-white mt-0.5">$0.00</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] font-medium text-slate-300">Próximo Corte</p>
+              <p id="kpiNextCutoff" class="text-xs sm:text-sm font-semibold text-amber-300 mt-1 truncate">Sin tarjetas</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Barra de Búsqueda, Filtros y Selector de Vista -->
+      <section class="space-y-3">
+        <div class="flex items-center gap-2">
+          <!-- Input Buscador -->
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Buscar tarjeta o gasto..."
+              oninput="handleSearch(this.value)"
+              class="w-full pl-9 pr-8 py-2.5 text-sm bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition placeholder:text-slate-400"
+            />
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Selector de Vista Rápida: Tabla Compacta vs Tarjetas Detalladas -->
+          <div class="flex bg-slate-200/80 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200/50 dark:border-slate-800 shrink-0">
+            <button
+              id="btnViewTable"
+              onclick="setViewMode('table')"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <line x1="3" y1="9" x2="21" y2="9" />
+                <line x1="9" y1="21" x2="9" y2="9" />
+              </svg>
+              <span>Tabla</span>
+            </button>
+            <button
+              id="btnViewCards"
+              onclick="setViewMode('cards')"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="7" rx="2" />
+                <rect x="3" y="13" width="18" height="7" rx="2" />
+              </svg>
+              <span>Tarjetas</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pills de Filtro Rápido por Estado de Corte -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button onclick="setFilter('all')" data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white dark:bg-indigo-600 transition shrink-0">
+            Todas
+          </button>
+          <button onclick="setFilter('soon')" data-filter="soon" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 transition shrink-0">
+            Corte próximo (≤ 7 días)
+          </button>
+          <button onclick="setFilter('active')" data-filter="active" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 transition shrink-0">
+            Con saldo pendiente
+          </button>
+        </div>
+      </section>
+
+      <!-- VISTA 1: TABLA ESTRUCTURADA CON COLUMNAS EXACTAS Y COLUMNA TARJETA FIJA (STICKY) -->
+      <section id="tableViewSection" class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Resumen por Tarjeta
+          </h2>
+          <span class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <span>Toca una fila para desglose</span>
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-soft overflow-hidden">
+          <div class="overflow-x-auto relative">
+            <table class="w-full text-left border-collapse min-w-[610px]">
+              <thead>
+                <tr class="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <!-- Columna 1: TARJETA (Sticky a la izquierda) -->
+                  <th class="sticky left-0 z-20 bg-slate-50 dark:bg-slate-900 py-3.5 pl-4 pr-3 min-w-[155px] sticky-col-shadow">
+                    TARJETA
+                  </th>
+                  <!-- Columna 2: PAGO MENSUALIDAD TOTAL -->
+                  <th class="py-3.5 px-3 text-right min-w-[155px]">
+                    PAGO MENSUALIDAD TOTAL
+                  </th>
+                  <!-- Columna 3: BALANCE TOTAL DE GASTOS -->
+                  <th class="py-3.5 px-3 text-right min-w-[155px]">
+                    BALANCE TOTAL DE GASTOS
+                  </th>
+                  <!-- Columna 4: FECHAS DE CORTES -->
+                  <th class="py-3.5 pl-3 pr-4 text-right min-w-[145px]">
+                    FECHA DE CORTE
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody id="cardsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                <!-- Filas generadas dinámicamente por JS -->
+              </tbody>
+
+              <!-- Pie de Tabla con TOTALES GENERALES -->
+              <tfoot id="cardsTableFoot" class="bg-slate-900 dark:bg-indigo-950/90 text-white font-bold text-sm">
+                <tr>
+                  <td class="sticky left-0 z-20 bg-slate-900 dark:bg-indigo-950 py-3.5 pl-4 pr-3 text-xs uppercase tracking-wider text-slate-300 sticky-col-shadow">
+                    TOTAL GENERAL
+                  </td>
+                  <td id="footMonthlyTotal" class="py-3.5 px-3 text-right tabular-nums text-emerald-300 font-extrabold">
+                    $0.00
+                  </td>
+                  <td id="footBalanceTotal" class="py-3.5 px-3 text-right tabular-nums text-white font-bold">
+                    $0.00
+                  </td>
+                  <td id="footCardsCount" class="py-3.5 pl-3 pr-4 text-right text-xs font-medium text-slate-300">
+                    0 tarjetas
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 2: TARJETAS DETALLADAS (Alternativa visual móvil) -->
+      <section id="cardsViewSection" class="hidden space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Mis Tarjetas Registradas
+          </h2>
+          <button onclick="openCardModal()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+            + Nueva Tarjeta
+          </button>
+        </div>
+
+        <div id="cardsGridContainer" class="space-y-3">
+          <!-- Tarjetas detalladas generadas por JS -->
+        </div>
+
+        <!-- Resumen Total en Vista Tarjetas -->
+        <div class="rounded-2xl bg-slate-900 dark:bg-indigo-950 text-white p-4 flex items-center justify-between shadow-soft">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Mensualidad</p>
+            <p id="cardsViewMonthlyTotal" class="text-lg font-extrabold tabular-nums text-emerald-300">$0.00</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Balance Total Gastos</p>
+            <p id="cardsViewBalanceTotal" class="text-lg font-bold tabular-nums">$0.00</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Estado Vacío (cuando no hay tarjetas o resultados) -->
+      <div id="emptyState" class="hidden text-center py-12 px-6 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 mx-auto flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+            <line x1="2" y1="10" x2="22" y2="10" />
+          </svg>
+        </div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">No se encontraron tarjetas</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+          Agrega tu primera tarjeta de crédito o débito para empezar a controlar tus mensualidades y fechas de corte.
+        </p>
+        <button onclick="openCardModal()" class="mt-4 px-5 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 active:scale-95 transition">
+          + Agregar Tarjeta
+        </button>
+      </div>
+
+    </main>
+
+    <!-- Barra Inferior Fija de Navegación y Acción Rápida con el Pulgar -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800 shadow-nav pb-safe">
+      <div class="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+        <!-- Botón Agregar Tarjeta -->
+        <button onclick="openCardModal()" class="flex-1 py-3 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
+          <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+            <path stroke-linecap="round" d="M12 9v6m-3-3h6" />
+          </svg>
+          <span>Nueva Tarjeta</span>
+        </button>
+
+        <!-- Botón Principal: Agregar Gasto / Mensualidad -->
+        <button onclick="openExpenseModal()" class="flex-[1.3] py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Registrar Gasto</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: AGREGAR / EDITAR TARJETA (Bottom Sheet)
+  ====================================================================== -->
+  <div id="cardModal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeModal('cardModal')" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+    <div class="absolute bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-t-3xl p-5 sm:p-6 shadow-2xl border-t border-slate-200 dark:border-slate-800 animate-sheet pb-safe">
+      <!-- Handle táctil -->
+      <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4"></div>
+
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="cardModalTitle" class="text-lg font-bold">Nueva Tarjeta</h3>
+        <button onclick="closeModal('cardModal')" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="cardForm" onsubmit="saveCard(event)" class="space-y-4">
+        <input type="hidden" id="editCardId" />
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nombre de la Tarjeta *</label>
+            <input id="cardNameInput" type="text" required placeholder="Ej. BBVA Azul, Nu, Amex" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Últimos 4 dígitos</label>
+            <input id="cardDigitsInput" type="text" maxlength="4" pattern="[0-9]*" inputmode="numeric" placeholder="4821" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Día de Corte (1-31) *</label>
+            <input id="cardCutoffInput" type="number" min="1" max="31" required placeholder="Ej. 15" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Tipo de Tarjeta</label>
+            <select id="cardTypeInput" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Crédito">Crédito</option>
+              <option value="Débito">Débito</option>
+              <option value="Departamental">Departamental</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Selector de Color Identificador -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Color de Identificación</label>
+          <div id="colorPickerGroup" class="flex items-center gap-2.5 flex-wrap">
+            <!-- Generado por JS -->
+          </div>
+          <input type="hidden" id="cardColorInput" value="#2563eb" />
+        </div>
+
+        <div class="pt-2 flex items-center gap-3">
+          <button type="button" id="deleteCardBtn" onclick="deleteCurrentCard()" class="hidden px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-100 transition">
+            Eliminar
+          </button>
+          <button type="submit" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md active:scale-[0.98] transition">
+            Guardar Tarjeta
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: REGISTRAR / EDITAR GASTO O MENSUALIDAD (Bottom Sheet)
+  ====================================================================== -->
+  <div id="expenseModal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeModal('expenseModal')" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+    <div class="absolute bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-t-3xl p-5 sm:p-6 shadow-2xl border-t border-slate-200 dark:border-slate-800 animate-sheet pb-safe max-h-[90vh] overflow-y-auto">
+      <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4"></div>
+
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Registrar Gasto</h3>
+        <button onclick="closeModal('expenseModal')" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="expenseForm" onsubmit="saveExpense(event)" class="space-y-4">
+        <!-- Seleccionar Tarjeta -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Tarjeta *</label>
+            <button type="button" onclick="closeModal('expenseModal'); openCardModal();" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              + Crear nueva tarjeta
+            </button>
+          </div>
+          <select id="expenseCardSelect" required class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- Opciones cargadas por JS -->
+          </select>
+        </div>
+
+        <!-- Concepto -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Concepto del Gasto *</label>
+          <input id="expenseConceptInput" type="text" required placeholder="Ej. Supermercado, Vuelo, Laptop, Gasolina" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Monto Total y Plazo MSI -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Monto Total ($ MXN) *</label>
+            <input id="expenseAmountInput" type="number" step="0.01" min="0.01" required placeholder="0.00" oninput="updateInstallmentPreview()" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Mensualidades</label>
+            <select id="expenseMonthsSelect" onchange="updateInstallmentPreview()" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="1">1 pago (Contado)</option>
+              <option value="3">3 Meses (MSI)</option>
+              <option value="6">6 Meses (MSI)</option>
+              <option value="9">9 Meses (MSI)</option>
+              <option value="12">12 Meses (MSI)</option>
+              <option value="18">18 Meses (MSI)</option>
+              <option value="24">24 Meses (MSI)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Meses ya pagados (opcional para compras previas) -->
+        <div id="paidMonthsContainer" class="hidden">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Mensualidades ya cubiertas anteriormente</label>
+          <input id="expensePaidMonthsInput" type="number" min="0" value="0" oninput="updateInstallmentPreview()" class="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums" />
+        </div>
+
+        <!-- Vista previa en vivo del cálculo de mensualidad -->
+        <div class="rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/70 p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Mensualidad a pagar</p>
+            <p id="installmentPlanText" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Pago único este mes</p>
+          </div>
+          <div id="installmentPreviewAmount" class="text-lg font-extrabold tabular-nums text-indigo-700 dark:text-indigo-300">
+            $0.00
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 active:scale-[0.98] transition">
+          Guardar Gasto
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: DETALLE DE TARJETA Y DESGLOSE DE GASTOS (Bottom Sheet)
+  ====================================================================== -->
+  <div id="cardDetailModal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeModal('cardDetailModal')" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+    <div class="absolute bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-t-3xl p-5 sm:p-6 shadow-2xl border-t border-slate-200 dark:border-slate-800 animate-sheet pb-safe max-h-[88vh] flex flex-col">
+      <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 shrink-0"></div>
+
+      <!-- Cabecera de la tarjeta seleccionada -->
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+        <div class="flex items-center gap-3">
+          <div id="detailCardBadge" class="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-sm">
+            BB
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 id="detailCardName" class="text-lg font-bold">Tarjeta</h3>
+              <span id="detailCardDigits" class="text-xs font-mono text-slate-400">•••• 0000</span>
+            </div>
+            <p id="detailCardCutoff" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Corte día 15</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="editCardFromDetailBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition">
+            Editar
+          </button>
+          <button onclick="closeModal('cardDetailModal')" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumen numérico de esta tarjeta -->
+      <div class="grid grid-cols-2 gap-3 my-4 shrink-0">
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Pago Mensualidad Total</p>
+          <p id="detailCardMonthly" class="text-base sm:text-lg font-extrabold tabular-nums text-indigo-600 dark:text-indigo-400 mt-0.5">$0.00</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Balance Total de Gastos</p>
+          <p id="detailCardBalance" class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5">$0.00</p>
+        </div>
+      </div>
+
+      <!-- Lista de gastos individuales de esta tarjeta -->
+      <div class="flex items-center justify-between mb-2 shrink-0">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Desglose de Gastos</h4>
+        <button id="addExpenseToCardBtn" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+          + Agregar gasto aquí
+        </button>
+      </div>
+
+      <div id="detailExpensesList" class="space-y-2.5 overflow-y-auto flex-1 pr-1">
+        <!-- Gastos generados dinámicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: OPCIONES Y RESPALDO (JSON / REINICIAR)
+  ====================================================================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeModal('settingsModal')" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+    <div class="absolute bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-t-3xl p-5 sm:p-6 shadow-2xl border-t border-slate-200 dark:border-slate-800 animate-sheet pb-safe">
+      <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Opciones y Datos</h3>
+        <button onclick="closeModal('settingsModal')" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-2.5">
+        <button onclick="exportToCSV(); closeModal('settingsModal');" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 flex items-center justify-between text-left transition">
+          <div>
+            <p class="text-sm font-semibold">Exportar Tabla a Excel / CSV</p>
+            <p class="text-xs text-slate-500">Descarga el resumen de tarjetas y balances</p>
+          </div>
+          <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">CSV</span>
+        </button>
+
+        <button onclick="exportToJSON(); closeModal('settingsModal');" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 flex items-center justify-between text-left transition">
+          <div>
+            <p class="text-sm font-semibold">Respaldar Datos (JSON)</p>
+            <p class="text-xs text-slate-500">Guarda una copia completa de tarjetas y gastos</p>
+          </div>
+          <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">JSON</span>
+        </button>
+
+        <button onclick="resetDemoData(); closeModal('settingsModal');" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 flex items-center justify-between text-left transition">
+          <div>
+            <p class="text-sm font-semibold">Restaurar Datos de Ejemplo</p>
+            <p class="text-xs text-slate-500">Carga 4 tarjetas realistas para pruebas</p>
+          </div>
+          <span class="text-xs font-bold text-slate-500">Demo</span>
+        </button>
+
+        <button onclick="clearAllData(); closeModal('settingsModal');" class="w-full p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 flex items-center justify-between text-left transition">
+          <div>
+            <p class="text-sm font-semibold text-rose-600 dark:text-rose-400">Borrar Todo y Empezar en Cero</p>
+            <p class="text-xs text-rose-500/80">Elimina todas las tarjetas y gastos guardados</p>
+          </div>
+          <span class="text-xs font-bold text-rose-600 dark:text-rose-400">Limpiar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notificación Flotante -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-10px]">
+    <div id="toastMessage" class="px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl flex items-center gap-2">
+      <span>Acción completada</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ESTADO Y CONFIGURACIÓN INICIAL
+    // =========================================================================
+    const STORAGE_KEY = 'fincard_mx_data_v1';
+    const THEME_KEY = 'fincard_mx_theme';
+
+    const CARD_COLORS = [
+      { name: 'Azul BBVA', hex: '#1d4ed8' },
+      { name: 'Morado Nu', hex: '#7e22ce' },
+      { name: 'Rojo Banamex', hex: '#dc2626' },
+      { name: 'Dorado Amex', hex: '#b45309' },
+      { name: 'Esmeralda', hex: '#059669' },
+      { name: 'Grafito', hex: '#1e293b' },
+      { name: 'Rosa', hex: '#db2777' },
+      { name: 'Cian', hex: '#0891b2' }
+    ];
+
+    let appState = {
+      isDemo: true,
+      viewMode: 'table', // 'table' | 'cards'
+      filter: 'all',     // 'all' | 'soon' | 'active'
+      searchQuery: '',
+      cards: [],
+      expenses: []
+    };
+
+    // Datos iniciales realistas en pesos mexicanos ($ MXN)
+    function getDefaultDemoData() {
+      return {
+        isDemo: true,
+        viewMode: 'table',
+        filter: 'all',
+        searchQuery: '',
+        cards: [
+          { id: 'c1', name: 'BBVA Azul', digits: '4821', cutoffDay: 5, type: 'Crédito', color: '#1d4ed8' },
+          { id: 'c2', name: 'Nu Crédito', digits: '9034', cutoffDay: 14, type: 'Crédito', color: '#7e22ce' },
+          { id: 'c3', name: 'Citibanamex Oro', digits: '1159', cutoffDay: 22, type: 'Crédito', color: '#dc2626' },
+          { id: 'c4', name: 'Amex Gold', digits: '7702', cutoffDay: 28, type: 'Crédito', color: '#b45309' }
+        ],
+        expenses: [
+          { id: 'e1', cardId: 'c1', concept: 'MacBook Air M3 (12 MSI)', totalAmount: 24000, months: 12, paidMonths: 4 },
+          { id: 'e2', cardId: 'c1', concept: 'Supermercado Semanal', totalAmount: 2350, months: 1, paidMonths: 0 },
+          { id: 'e3', cardId: 'c2', concept: 'Vuelos Cancún (6 MSI)', totalAmount: 9600, months: 6, paidMonths: 2 },
+          { id: 'e4', cardId: 'c2', concept: 'Suscripciones y Streaming', totalAmount: 649, months: 1, paidMonths: 0 },
+          { id: 'e5', cardId: 'c3', concept: 'Refrigerador Samsung (18 MSI)', totalAmount: 18900, months: 18, paidMonths: 7 },
+          { id: 'e6', cardId: 'c3', concept: 'Gasolina y Tag', totalAmount: 1450, months: 1, paidMonths: 0 },
+          { id: 'e7', cardId: 'c4', concept: 'Cena Aniversario', totalAmount: 1890, months: 1, paidMonths: 0 },
+          { id: 'e8', cardId: 'c4', concept: 'Audífonos Sony (3 MSI)', totalAmount: 4500, months: 3, paidMonths: 1 }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // UTILIDADES FINANCIERAS Y DE FECHAS
+    // =========================================================================
+    function formatMXN(amount) {
+      return new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(amount || 0);
+    }
+
+    /**
+     * Calcula los días restantes para el próximo corte según el día del mes (1-31)
+     */
+    function getCutoffInfo(cutoffDay) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const currentYear = today.getFullYear();
+      const currentMonth = today.getMonth();
+      const currentDay = today.getDate();
+
+      // Construir fecha de corte en este mes (ajustando si el mes tiene menos días, ej. Feb 30 -> Feb 28)
+      const daysInCurrentMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const validDayThisMonth = Math.min(cutoffDay, daysInCurrentMonth);
+      let nextCutoff = new Date(currentYear, currentMonth, validDayThisMonth);
+
+      if (nextCutoff < today) {
+        // Si ya pasó este mes, calcular para el próximo mes
+        const nextMonth = currentMonth + 1;
+        const daysInNextMonth = new Date(currentYear, nextMonth + 1, 0).getDate();
+        const validDayNextMonth = Math.min(cutoffDay, daysInNextMonth);
+        nextCutoff = new Date(currentYear, nextMonth, validDayNextMonth);
+      }
+
+      const diffTime = nextCutoff - today;
+      const daysRemaining = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+      const monthShort = nextCutoff.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
+      const formattedDate = `${validDayThisMonth} ${monthShort}`;
+
+      let badgeText = '';
+      let badgeClass = '';
+
+      if (daysRemaining === 0) {
+        badgeText = '¡Corta hoy!';
+        badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-rose-200 dark:border-rose-800';
+      } else if (daysRemaining === 1) {
+        badgeText = 'Corta mañana';
+        badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+      } else if (daysRemaining <= 7) {
+        badgeText = `En ${daysRemaining} días`;
+        badgeClass = 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+      } else {
+        badgeText = `En ${daysRemaining} días`;
+        badgeClass = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border-slate-200/80 dark:border-slate-700';
+      }
+
+      return {
+        cutoffDay,
+        daysRemaining,
+        nextCutoffDate: nextCutoff,
+        displayDate: `Día ${cutoffDay}`,
+        badgeText,
+        badgeClass
+      };
+    }
+
+    /**
+     * Calcula los totales de una tarjeta a partir de sus gastos activos
+     */
+    function calculateCardMetrics(cardId) {
+      const cardExpenses = appState.expenses.filter(e => e.cardId === cardId);
+      let monthlyPayment = 0;
+      let totalBalance = 0;
+
+      cardExpenses.forEach(exp => {
+        const months = Math.max(1, Number(exp.months) || 1);
+        const paidMonths = Math.min(months, Math.max(0, Number(exp.paidMonths) || 0));
+        const remainingMonths = months - paidMonths;
+
+        if (remainingMonths > 0) {
+          const installment = exp.totalAmount / months;
+          monthlyPayment += installment;
+          totalBalance += installment * remainingMonths;
+        }
+      });
+
+      return {
+        monthlyPayment,
+        totalBalance,
+        expensesCount: cardExpenses.length
+      };
+    }
+
+    // =========================================================================
+    // PERSISTENCIA EN LOCALSTORAGE
+    // =========================================================================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState = { ...appState, ...parsed };
+        } else {
+          appState = getDefaultDemoData();
+          saveState();
+        }
+      } catch (e) {
+        console.error('Error cargando estado:', e);
+        appState = getDefaultDemoData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Error guardando estado:', e);
+      }
+    }
+
+    // =========================================================================
+    // RENDERIZADO DE INTERFAZ
+    // =========================================================================
+    function renderApp() {
+      // Actualizar fecha en header
+      const now = new Date();
+      document.getElementById('currentDateLabel').textContent = now.toLocaleDateString('es-MX', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
+
+      // Mostrar/Ocultar banner de datos de ejemplo
+      const demoBanner = document.getElementById('demoBanner');
+      if (appState.isDemo && appState.cards.length > 0) {
+        demoBanner.classList.remove('hidden');
+      } else {
+        demoBanner.classList.add('hidden');
+      }
+
+      // Calcular métricas por tarjeta y totales generales
+      let globalMonthlyTotal = 0;
+      let globalBalanceTotal = 0;
+      let closestCard = null;
+
+      const enrichedCards = appState.cards.map(card => {
+        const metrics = calculateCardMetrics(card.id);
+        const cutoff = getCutoffInfo(card.cutoffDay);
+
+        globalMonthlyTotal += metrics.monthlyPayment;
+        globalBalanceTotal += metrics.totalBalance;
+
+        if (!closestCard || cutoff.daysRemaining < closestCard.cutoff.daysRemaining) {
+          closestCard = { card, cutoff };
+        }
+
+        return { ...card, metrics, cutoff };
+      });
+
+      // Actualizar KPIs Superiores
+      document.getElementById('kpiMonthlyTotal').textContent = formatMXN(globalMonthlyTotal);
+      document.getElementById('kpiBalanceTotal').textContent = formatMXN(globalBalanceTotal);
+
+      if (closestCard) {
+        const { card, cutoff } = closestCard;
+        const when = cutoff.daysRemaining === 0 ? 'HOY' : cutoff.daysRemaining === 1 ? 'mañana' : `en ${cutoff.daysRemaining} días`;
+        document.getElementById('kpiNextCutoff').textContent = `${card.name} (${when})`;
+      } else {
+        document.getElementById('kpiNextCutoff').textContent = 'Sin tarjetas';
+      }
+
+      // Filtrar tarjetas según búsqueda y filtro activo
+      const q = appState.searchQuery.trim().toLowerCase();
+      const filteredCards = enrichedCards.filter(item => {
+        // Filtro por pills
+        if (appState.filter === 'soon' && item.cutoff.daysRemaining > 7) return false;
+        if (appState.filter === 'active' && item.metrics.totalBalance <= 0) return false;
+
+        // Filtro por texto (nombre tarjeta, dígitos o concepto de gasto)
+        if (q) {
+          const matchCard = item.name.toLowerCase().includes(q) || (item.digits && item.digits.includes(q));
+          const matchExpense = appState.expenses.some(
+            e => e.cardId === item.id && e.concept.toLowerCase().includes(q)
+          );
+          return matchCard || matchExpense;
+        }
+        return true;
+      });
+
+      // Totales de las filas filtradas para el pie de tabla
+      const filteredMonthlySum = filteredCards.reduce((acc, c) => acc + c.metrics.monthlyPayment, 0);
+      const filteredBalanceSum = filteredCards.reduce((acc, c) => acc + c.metrics.totalBalance, 0);
+
+      // Controlar visibilidad de vistas y estado vacío
+      const tableSection = document.getElementById('tableViewSection');
+      const cardsSection = document.getElementById('cardsViewSection');
+      const emptyState = document.getElementById('emptyState');
+
+      if (filteredCards.length === 0) {
+        tableSection.classList.add('hidden');
+        cardsSection.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        if (appState.viewMode === 'table') {
+          tableSection.classList.remove('hidden');
+          cardsSection.classList.add('hidden');
+          renderTable(filteredCards, filteredMonthlySum, filteredBalanceSum);
+        } else {
+          tableSection.classList.add('hidden');
+          cardsSection.classList.remove('hidden');
+          renderCardsGrid(filteredCards, filteredMonthlySum, filteredBalanceSum);
+        }
+      }
+    }
+
+    /**
+     * Renderiza la Tabla con las 4 columnas exactas solicitadas:
+     * TARJETA | PAGO MENSUALIDAD TOTAL | BALANCE TOTAL DE GASTOS | FECHA DE CORTE
+     */
+    function renderTable(cardsList, monthlySum, balanceSum) {
+      const tbody = document.getElementById('cardsTableBody');
+      tbody.innerHTML = '';
+
+      cardsList.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'group hover:bg-slate-50/90 dark:hover:bg-slate-800/50 active:bg-indigo-50/50 transition cursor-pointer';
+        tr.onclick = () => openCardDetail(item.id);
+
+        const initials = item.name.substring(0, 2).toUpperCase();
+
+        tr.innerHTML = `
+          <!-- COLUMNA 1: TARJETA (Sticky izquierda) -->
+          <td class="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/90 py-3.5 pl-4 pr-3 sticky-col-shadow transition-colors">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs" style="background-color: ${item.color}">
+                ${initials}
+              </span>
+              <div class="min-w-0">
+                <p class="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">${escapeHTML(item.name)}</p>
+                <p class="text-[11px] text-slate-400 font-mono truncate">
+                  ${item.digits ? `•••• ${escapeHTML(item.digits)}` : item.type}
+                </p>
+              </div>
+            </div>
+          </td>
+
+          <!-- COLUMNA 2: PAGO MENSUALIDAD TOTAL -->
+          <td class="py-3.5 px-3 text-right tabular-nums">
+            <span class="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm">
+              ${formatMXN(item.metrics.monthlyPayment)}
+            </span>
+            <span class="block text-[10px] text-slate-400">este mes</span>
+          </td>
+
+          <!-- COLUMNA 3: BALANCE TOTAL DE GASTOS -->
+          <td class="py-3.5 px-3 text-right tabular-nums">
+            <span class="font-semibold text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+              ${formatMXN(item.metrics.totalBalance)}
+            </span>
+            <span class="block text-[10px] text-slate-400">${item.metrics.expensesCount} reg.</span>
+          </td>
+
+          <!-- COLUMNA 4: FECHA DE CORTE -->
+          <td class="py-3.5 pl-3 pr-4 text-right">
+            <div class="inline-flex flex-col items-end">
+              <span class="text-xs font-bold text-slate-800 dark:text-slate-200">${item.cutoff.displayDate}</span>
+              <span class="mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${item.cutoff.badgeClass}">
+                ${item.cutoff.badgeText}
+              </span>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Actualizar fila de TOTAL GENERAL
+      document.getElementById('footMonthlyTotal').textContent = formatMXN(monthlySum);
+      document.getElementById('footBalanceTotal').textContent = formatMXN(balanceSum);
+      document.getElementById('footCardsCount').textContent = `${cardsList.length} ${cardsList.length === 1 ? 'tarjeta' : 'tarjetas'}`;
+    }
+
+    /**
+     * Renderiza la Vista de Tarjetas Detalladas (alternativa visual)
+     */
+    function renderCardsGrid(cardsList, monthlySum, balanceSum) {
+      const container = document.getElementById('cardsGridContainer');
+      container.innerHTML = '';
+
+      cardsList.forEach(item => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-soft active:scale-[0.99] transition cursor-pointer';
+        cardEl.onclick = () => openCardDetail(item.id);
+
+        cardEl.innerHTML = `
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold text-xs shadow-xs" style="background-color: ${item.color}">
+                ${item.name.substring(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">${escapeHTML(item.name)}</h3>
+                <p class="text-xs text-slate-400 font-mono">${item.digits ? `•••• ${escapeHTML(item.digits)}` : item.type}</p>
+              </div>
+            </div>
+
+            <div class="text-right">
+              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">Corte: ${item.cutoff.displayDate}</span>
+              <span class="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${item.cutoff.badgeClass}">
+                ${item.cutoff.badgeText}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-3">
+            <div>
+              <p class="text-[11px] text-slate-400 font-medium">Pago Mensualidad Total</p>
+              <p class="text-base font-extrabold tabular-nums text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMXN(item.metrics.monthlyPayment)}</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] text-slate-400 font-medium">Balance Total de Gastos</p>
+              <p class="text-base font-bold tabular-nums text-slate-800 dark:text-slate-100 mt-0.5">${formatMXN(item.metrics.totalBalance)}</p>
+            </div>
+          </div>
+        `;
+        container.appendChild(cardEl);
+      });
+
+      document.getElementById('cardsViewMonthlyTotal').textContent = formatMXN(monthlySum);
+      document.getElementById('cardsViewBalanceTotal').textContent = formatMXN(balanceSum);
+    }
+
+    // =========================================================================
+    // INTERACCIONES DE VISTAS Y FILTROS
+    // =========================================================================
+    function setViewMode(mode) {
+      appState.viewMode = mode;
+      saveState();
+
+      const btnTable = document.getElementById('btnViewTable');
+      const btnCards = document.getElementById('btnViewCards');
+
+      if (mode === 'table') {
+        btnTable.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm';
+        btnCards.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900';
+      } else {
+        btnCards.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm';
+        btnTable.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900';
+      }
+      renderApp();
+    }
+
+    function setFilter(filterName) {
+      appState.filter = filterName;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        if (btn.dataset.filter === filterName) {
+          btn.className = 'filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white dark:bg-indigo-600 transition shrink-0';
+        } else {
+          btn.className = 'filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 transition shrink-0';
+        }
+      });
+      renderApp();
+    }
+
+    function handleSearch(val) {
+      appState.searchQuery = val;
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (val.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      renderApp();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      handleSearch('');
+    }
+
+    // =========================================================================
+    // MODALES: TARJETAS
+    // =========================================================================
+    function renderColorPicker(selectedHex) {
+      const container = document.getElementById('colorPickerGroup');
+      container.innerHTML = '';
+      CARD_COLORS.forEach(c => {
+        const isSelected = c.hex.toLowerCase() === selectedHex.toLowerCase();
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = c.name;
+        btn.className = `w-8 h-8 rounded-full transition transform ${isSelected ? 'scale-110 ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-80 hover:opacity-100'}`;
+        btn.style.backgroundColor = c.hex;
+        btn.onclick = () => {
+          document.getElementById('cardColorInput').value = c.hex;
+          renderColorPicker(c.hex);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function openCardModal(cardId = null) {
+      const form = document.getElementById('cardForm');
+      form.reset();
+      const deleteBtn = document.getElementById('deleteCardBtn');
+
+      if (cardId) {
+        const card = appState.cards.find(c => c.id === cardId);
+        if (!card) return;
+        document.getElementById('cardModalTitle').textContent = 'Editar Tarjeta';
+        document.getElementById('editCardId').value = card.id;
+        document.getElementById('cardNameInput').value = card.name;
+        document.getElementById('cardDigitsInput').value = card.digits || '';
+        document.getElementById('cardCutoffInput').value = card.cutoffDay;
+        document.getElementById('cardTypeInput').value = card.type || 'Crédito';
+        document.getElementById('cardColorInput').value = card.color;
+        renderColorPicker(card.color);
+        deleteBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('cardModalTitle').textContent = 'Nueva Tarjeta';
+        document.getElementById('editCardId').value = '';
+        document.getElementById('cardColorInput').value = CARD_COLORS[0].hex;
+        renderColorPicker(CARD_COLORS[0].hex);
+        deleteBtn.classList.add('hidden');
+      }
+
+      openModal('cardModal');
+    }
+
+    function saveCard(e) {
+      e.preventDefault();
+      const id = document.getElementById('editCardId').value;
+      const name = document.getElementById('cardNameInput').value.trim();
+      const digits = document.getElementById('cardDigitsInput').value.trim();
+      const cutoffDay = parseInt(document.getElementById('cardCutoffInput').value, 10);
+      const type = document.getElementById('cardTypeInput').value;
+      const color = document.getElementById('cardColorInput').value;
+
+      if (!name || isNaN(cutoffDay) || cutoffDay < 1 || cutoffDay > 31) return;
+
+      if (id) {
+        const idx = appState.cards.findIndex(c => c.id === id);
+        if (idx !== -1) {
+          appState.cards[idx] = { ...appState.cards[idx], name, digits, cutoffDay, type, color };
+        }
+        showToast('Tarjeta actualizada');
+      } else {
+        appState.cards.push({
+          id: 'card_' + Date.now(),
+          name,
+          digits,
+          cutoffDay,
+          type,
+          color
+        });
+        showToast('Tarjeta agregada');
+      }
+
+      saveState();
+      closeModal('cardModal');
+      renderApp();
+    }
+
+    function deleteCurrentCard() {
+      const id = document.getElementById('editCardId').value;
+      if (!id) return;
+      appState.cards = appState.cards.filter(c => c.id !== id);
+      appState.expenses = appState.expenses.filter(exp => exp.cardId !== id);
+      saveState();
+      closeModal('cardModal');
+      closeModal('cardDetailModal');
+      renderApp();
+      showToast('Tarjeta eliminada');
+    }
+
+    // =========================================================================
+    // MODALES: GASTOS Y MENSUALIDADES
+    // =========================================================================
+    function openExpenseModal(preselectedCardId = null) {
+      if (appState.cards.length === 0) {
+        showToast('Primero agrega una tarjeta');
+        openCardModal();
+        return;
+      }
+
+      const form = document.getElementById('expenseForm');
+      form.reset();
+
+      const select = document.getElementById('expenseCardSelect');
+      select.innerHTML = appState.cards.map(c =>
+        `<option value="${c.id}">${escapeHTML(c.name)} ${c.digits ? `(•••• ${escapeHTML(c.digits)})` : ''}</option>`
+      ).join('');
+
+      if (preselectedCardId) {
+        select.value = preselectedCardId;
+      }
+
+      document.getElementById('expensePaidMonthsInput').value = 0;
+      updateInstallmentPreview();
+      openModal('expenseModal');
+    }
+
+    function updateInstallmentPreview() {
+      const amount = parseFloat(document.getElementById('expenseAmountInput').value) || 0;
+      const months = parseInt(document.getElementById('expenseMonthsSelect').value, 10) || 1;
+      const paidContainer = document.getElementById('paidMonthsContainer');
+      const paidInput = document.getElementById('expensePaidMonthsInput');
+
+      if (months > 1) {
+        paidContainer.classList.remove('hidden');
+        paidInput.max = months - 1;
+      } else {
+        paidContainer.classList.add('hidden');
+        paidInput.value = 0;
+      }
+
+      const paidMonths = Math.min(months - 1, Math.max(0, parseInt(paidInput.value, 10) || 0));
+      const monthly = amount / months;
+
+      document.getElementById('installmentPreviewAmount').textContent = formatMXN(monthly);
+      if (months === 1) {
+        document.getElementById('installmentPlanText').textContent = 'Pago único en este corte';
+      } else {
+        document.getElementById('installmentPlanText').textContent = `Pago ${paidMonths + 1} de ${months} mensualidades`;
+      }
+    }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      const cardId = document.getElementById('expenseCardSelect').value;
+      const concept = document.getElementById('expenseConceptInput').value.trim();
+      const totalAmount = parseFloat(document.getElementById('expenseAmountInput').value);
+      const months = parseInt(document.getElementById('expenseMonthsSelect').value, 10) || 1;
+      const paidMonths = months > 1 ? Math.min(months - 1, Math.max(0, parseInt(document.getElementById('expensePaidMonthsInput').value, 10) || 0)) : 0;
+
+      if (!cardId || !concept || isNaN(totalAmount) || totalAmount <= 0) return;
+
+      appState.expenses.unshift({
+        id: 'exp_' + Date.now(),
+        cardId,
+        concept,
+        totalAmount,
+        months,
+        paidMonths
+      });
+
+      saveState();
+      closeModal('expenseModal');
+      renderApp();
+      showToast('Gasto registrado correctamente');
+    }
+
+    // =========================================================================
+    // MODAL DE DETALLE DE TARJETA Y DESGLOSE DE GASTOS
+    // =========================================================================
+    let activeDetailCardId = null;
+
+    function openCardDetail(cardId) {
+      activeDetailCardId = cardId;
+      const card = appState.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      const metrics = calculateCardMetrics(cardId);
+      const cutoff = getCutoffInfo(card.cutoffDay);
+
+      const badge = document.getElementById('detailCardBadge');
+      badge.style.backgroundColor = card.color;
+      badge.textContent = card.name.substring(0, 2).toUpperCase();
+
+      document.getElementById('detailCardName').textContent = card.name;
+      document.getElementById('detailCardDigits').textContent = card.digits ? `•••• ${card.digits}` : card.type;
+      document.getElementById('detailCardCutoff').textContent = `Corte: ${cutoff.displayDate} (${cutoff.badgeText})`;
+
+      document.getElementById('detailCardMonthly').textContent = formatMXN(metrics.monthlyPayment);
+      document.getElementById('detailCardBalance').textContent = formatMXN(metrics.totalBalance);
+
+      document.getElementById('editCardFromDetailBtn').onclick = () => {
+        closeModal('cardDetailModal');
+        openCardModal(cardId);
+      };
+
+      document.getElementById('addExpenseToCardBtn').onclick = () => {
+        closeModal('cardDetailModal');
+        openExpenseModal(cardId);
+      };
+
+      renderDetailExpensesList(cardId);
+      openModal('cardDetailModal');
+    }
+
+    function renderDetailExpensesList(cardId) {
+      const listContainer = document.getElementById('detailExpensesList');
+      const expenses = appState.expenses.filter(e => e.cardId === cardId);
+
+      if (expenses.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-8 text-xs text-slate-400">
+            No hay gastos registrados en esta tarjeta.
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = expenses.map(exp => {
+        const months = Math.max(1, Number(exp.months) || 1);
+        const paidMonths = Math.min(months, Math.max(0, Number(exp.paidMonths) || 0));
+        const remainingMonths = months - paidMonths;
+        const monthlyAmount = exp.totalAmount / months;
+        const remainingBalance = monthlyAmount * remainingMonths;
+        const isCompleted = remainingMonths === 0;
+
+        return `
+          <div class="p-3.5 rounded-2xl border ${isCompleted ? 'bg-slate-50/60 dark:bg-slate-800/30 border-slate-200/50 dark:border-slate-800 opacity-65' : 'bg-white dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700'} flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate ${isCompleted ? 'line-through' : ''}">
+                  ${escapeHTML(exp.concept)}
+                </p>
+                ${months > 1
+                  ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 shrink-0">${paidMonths}/${months} MSI</span>`
+                  : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">Contado</span>`
+                }
+              </div>
+              <div class="flex items-center gap-3 mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                <span>Mensualidad: <strong class="text-slate-800 dark:text-slate-200">${isCompleted ? '$0.00' : formatMXN(monthlyAmount)}</strong></span>
+                <span>•</span>
+                <span>Restante: <strong>${formatMXN(remainingBalance)}</strong></span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${!isCompleted ? `
+                <button onclick="advanceInstallment('${exp.id}')" title="Marcar mensualidad pagada" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 active:scale-95 transition">
+                  ✓ Pagar mes
+                </button>
+              ` : `
+                <span class="text-[11px] font-bold text-emerald-600 px-2">Liquidado</span>
+              `}
+              <button onclick="deleteExpense('${exp.id}')" title="Eliminar gasto" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function advanceInstallment(expenseId) {
+      const exp = appState.expenses.find(e => e.id === expenseId);
+      if (!exp) return;
+      if (exp.paidMonths < exp.months) {
+        exp.paidMonths += 1;
+        saveState();
+        renderApp();
+        if (activeDetailCardId) openCardDetail(activeDetailCardId);
+        showToast('Mensualidad marcada como pagada');
+      }
+    }
+
+    function deleteExpense(expenseId) {
+      appState.expenses = appState.expenses.filter(e => e.id !== expenseId);
+      saveState();
+      renderApp();
+      if (activeDetailCardId) openCardDetail(activeDetailCardId);
+      showToast('Gasto eliminado');
+    }
+
+    // =========================================================================
+    // ACCIONES DE DATOS (DEMO, LIMPIAR, EXPORTAR CSV/JSON)
+    // =========================================================================
+    function confirmClearDemo() {
+      appState = {
+        isDemo: false,
+        viewMode: appState.viewMode,
+        filter: 'all',
+        searchQuery: '',
+        cards: [],
+        expenses: []
+      };
+      saveState();
+      renderApp();
+      showToast('Datos de ejemplo eliminados');
+    }
+
+    function clearAllData() {
+      confirmClearDemo();
+    }
+
+    function resetDemoData() {
+      appState = getDefaultDemoData();
+      saveState();
+      renderApp();
+      showToast('Datos de ejemplo restaurados');
+    }
+
+    function exportToCSV() {
+      if (appState.cards.length === 0) {
+        showToast('No hay datos para exportar');
+        return;
+      }
+
+      const headers = ['TARJETA', 'DIGITOS', 'PAGO MENSUALIDAD TOTAL (MXN)', 'BALANCE TOTAL DE GASTOS (MXN)', 'DIA DE CORTE'];
+      const rows = appState.cards.map(c => {
+        const m = calculateCardMetrics(c.id);
+        return [
+          `"${c.name}"`,
+          `"${c.digits || ''}"`,
+          m.monthlyPayment.toFixed(2),
+          m.totalBalance.toFixed(2),
+          c.cutoffDay
+        ].join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `control_tarjetas_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV descargado');
+    }
+
+    function exportToJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo_fincard_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON descargado');
+    }
+
+    // =========================================================================
+    // UTILIDADES DE UI (MODALES, TEMA OSCURO, TOAST, ESCAPE HTML)
+    // =========================================================================
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function openSettingsModal() {
+      openModal('settingsModal');
+    }
+
+    function toggleDarkMode() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    }
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-[-10px]');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-[-10px]');
+      }, 2400);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Inicialización al cargar la ventana
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadState();
+      setViewMode(appState.viewMode || 'table');
+    });
+  </script>
+</body>
+</html>
